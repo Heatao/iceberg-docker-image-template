@@ -1,0 +1,33 @@
+# 环境目录 - 包含生成的配置和运行时数据
+envs/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# 临时文件
+*.swp
+*.swo
+*~
+.*.swp
+
+# 日志文件
+*.log
+logs/
+logs-*/
+
+# 编译产物
+*.jar
+*.class
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Docker
+.docker/
+
+# 测试输出
+test-output/

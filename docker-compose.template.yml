@@ -1,0 +1,102 @@
+services:
+  spark-iceberg-${ENV_SUFFIX}:
+    image: tabulario/spark-iceberg
+    container_name: spark-iceberg-${ENV_SUFFIX}
+    build: spark/
+    labels:
+      - "iceberg-dev-env=true"
+      - "iceberg-dev-env.managed=true"
+      - "iceberg-dev-env.suffix=${ENV_SUFFIX}"
+    networks:
+      iceberg_net_${ENV_SUFFIX}:
+    depends_on:
+      - rest-${ENV_SUFFIX}
+      - minio-${ENV_SUFFIX}
+    volumes:
+      - ./warehouse:/home/iceberg/warehouse
+      - ./notebooks:/home/iceberg/notebooks/notebooks
+      # 挂载自定义编译的 Iceberg JAR 包，覆盖容器中的默认版本
+      - ${ICEBERG_JAR_PATH}:/opt/spark/jars/iceberg-spark-runtime-3.5_2.12-1.8.1.jar
+      # 挂载自定义的 Spark 配置文件，使用正确的服务名称
+      - ./spark-defaults.conf:/opt/spark/conf/spark-defaults.conf
+    environment:
+      - AWS_ACCESS_KEY_ID=admin
+      - AWS_SECRET_ACCESS_KEY=password
+      - AWS_REGION=us-east-1
+    ports:
+      # 端口映射根据环境后缀动态调整，避免冲突
+      - ${JUPYTER_PORT}:8888
+      - ${SPARK_UI_PORT}:8080
+      - ${THRIFT_PORT}:10000
+      - ${THRIFT_HTTP_PORT}:10001
+
+  rest-${ENV_SUFFIX}:
+    image: apache/iceberg-rest-fixture
+    container_name: iceberg-rest-${ENV_SUFFIX}
+    labels:
+      - "iceberg-dev-env=true"
+      - "iceberg-dev-env.managed=true"
+      - "iceberg-dev-env.suffix=${ENV_SUFFIX}"
+    networks:
+      iceberg_net_${ENV_SUFFIX}:
+    ports:
+      - ${REST_PORT}:8181
+    environment:
+      - AWS_ACCESS_KEY_ID=admin
+      - AWS_SECRET_ACCESS_KEY=password
+      - AWS_REGION=us-east-1
+      - CATALOG_WAREHOUSE=s3://warehouse/
+      - CATALOG_IO__IMPL=org.apache.iceberg.aws.s3.S3FileIO
+      - CATALOG_S3_ENDPOINT=http://minio-${ENV_SUFFIX}:9000
+
+  minio-${ENV_SUFFIX}:
+    image: minio/minio
+    container_name: minio-${ENV_SUFFIX}
+    labels:
+      - "iceberg-dev-env=true"
+      - "iceberg-dev-env.managed=true"
+      - "iceberg-dev-env.suffix=${ENV_SUFFIX}"
+    environment:
+      - MINIO_ROOT_USER=admin
+      - MINIO_ROOT_PASSWORD=password
+      - MINIO_DOMAIN=minio-${ENV_SUFFIX}
+    networks:
+      iceberg_net_${ENV_SUFFIX}:
+        aliases:
+          - warehouse.minio-${ENV_SUFFIX}
+    ports:
+      - ${MINIO_CONSOLE_PORT}:9001
+      - ${MINIO_API_PORT}:9000
+    command: ["server", "/data", "--console-address", ":9001"]
+    volumes:
+      - minio-data-${ENV_SUFFIX}:/data
+
+  mc-${ENV_SUFFIX}:
+    depends_on:
+      - minio-${ENV_SUFFIX}
+    image: minio/mc
+    container_name: mc-${ENV_SUFFIX}
+    labels:
+      - "iceberg-dev-env=true"
+      - "iceberg-dev-env.managed=true"
+      - "iceberg-dev-env.suffix=${ENV_SUFFIX}"
+    networks:
+      iceberg_net_${ENV_SUFFIX}:
+    environment:
+      - AWS_ACCESS_KEY_ID=admin
+      - AWS_SECRET_ACCESS_KEY=password
+      - AWS_REGION=us-east-1
+    entrypoint: |
+      /bin/sh -c "
+      until (/usr/bin/mc alias set minio http://minio-${ENV_SUFFIX}:9000 admin password) do echo '...waiting...' && sleep 1; done;
+      /usr/bin/mc rm -r --force minio/warehouse;
+      /usr/bin/mc mb minio/warehouse;
+      /usr/bin/mc policy set public minio/warehouse;
+      tail -f /dev/null
+      "
+
+networks:
+  iceberg_net_${ENV_SUFFIX}:
+
+volumes:
+  minio-data-${ENV_SUFFIX}:
