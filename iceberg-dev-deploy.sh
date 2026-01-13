@@ -32,7 +32,8 @@ DEFAULT_ENV_SUFFIX="test-$(date +%Y%m%d-%H%M%S)"
 # 端口配置（默认值）
 DEFAULT_JUPYTER_PORT=8888
 DEFAULT_SPARK_UI_PORT=8080
-DEFAULT_SPARK_DRIVER_UI_PORT=4040
+DEFAULT_SPARK_DRIVER_UI_PORT_START=4040
+DEFAULT_SPARK_DRIVER_UI_PORT_END=4042
 DEFAULT_THRIFT_PORT=10000
 DEFAULT_THRIFT_HTTP_PORT=10001
 DEFAULT_REST_PORT=8181
@@ -107,7 +108,8 @@ show_usage() {
 
     --jupyter-port PORT         Jupyter 端口（默认: 8888）
     --spark-ui-port PORT        Spark Master UI 端口（默认: 8080）
-    --spark-driver-ui-port PORT Spark Driver UI 端口（默认: 4040）
+    --spark-driver-ui-port-start PORT  Spark Driver UI 起始端口（默认: 4040）
+    --spark-driver-ui-port-end PORT    Spark Driver UI 结束端口（默认: 4042）
     --thrift-port PORT          Thrift 端口（默认: 10000）
     --thrift-http-port PORT     Thrift HTTP 端口（默认: 10001）
     --rest-port PORT            REST 端口（默认: 8181）
@@ -154,7 +156,8 @@ WORKSPACE_DIR="${DEFAULT_WORKSPACE_DIR}"
 ENV_SUFFIX="${DEFAULT_ENV_SUFFIX}"
 JUPYTER_PORT="${DEFAULT_JUPYTER_PORT}"
 SPARK_UI_PORT="${DEFAULT_SPARK_UI_PORT}"
-SPARK_DRIVER_UI_PORT="${DEFAULT_SPARK_DRIVER_UI_PORT}"
+SPARK_DRIVER_UI_PORT_START="${DEFAULT_SPARK_DRIVER_UI_PORT_START}"
+SPARK_DRIVER_UI_PORT_END="${DEFAULT_SPARK_DRIVER_UI_PORT_END}"
 THRIFT_PORT="${DEFAULT_THRIFT_PORT}"
 THRIFT_HTTP_PORT="${DEFAULT_THRIFT_HTTP_PORT}"
 REST_PORT="${DEFAULT_REST_PORT}"
@@ -180,12 +183,13 @@ while [[ $# -gt 0 ]]; do
             PORT_BASE="$2"
             JUPYTER_PORT=$((PORT_BASE))
             SPARK_UI_PORT=$((PORT_BASE + 1))
-            SPARK_DRIVER_UI_PORT=$((PORT_BASE + 2))
-            THRIFT_PORT=$((PORT_BASE + 3))
-            THRIFT_HTTP_PORT=$((PORT_BASE + 4))
-            REST_PORT=$((PORT_BASE + 5))
-            MINIO_CONSOLE_PORT=$((PORT_BASE + 6))
-            MINIO_API_PORT=$((PORT_BASE + 7))
+            SPARK_DRIVER_UI_PORT_START=$((PORT_BASE + 2))
+            SPARK_DRIVER_UI_PORT_END=$((PORT_BASE + 4))
+            THRIFT_PORT=$((PORT_BASE + 5))
+            THRIFT_HTTP_PORT=$((PORT_BASE + 6))
+            REST_PORT=$((PORT_BASE + 7))
+            MINIO_CONSOLE_PORT=$((PORT_BASE + 8))
+            MINIO_API_PORT=$((PORT_BASE + 9))
             shift 2
             ;;
         --jupyter-port)
@@ -196,8 +200,12 @@ while [[ $# -gt 0 ]]; do
             SPARK_UI_PORT="$2"
             shift 2
             ;;
-        --spark-driver-ui-port)
-            SPARK_DRIVER_UI_PORT="$2"
+        --spark-driver-ui-port-start)
+            SPARK_DRIVER_UI_PORT_START="$2"
+            shift 2
+            ;;
+        --spark-driver-ui-port-end)
+            SPARK_DRIVER_UI_PORT_END="$2"
             shift 2
             ;;
         --thrift-port)
@@ -286,7 +294,7 @@ echo "  工作目录:             ${WORKSPACE_DIR}"
 echo "  环境后缀:             ${ENV_SUFFIX}"
 echo "  Jupyter 端口:         ${JUPYTER_PORT}"
 echo "  Spark Master UI 端口: ${SPARK_UI_PORT}"
-echo "  Spark Driver UI 端口: ${SPARK_DRIVER_UI_PORT}"
+echo "  Spark Driver UI 端口: ${SPARK_DRIVER_UI_PORT_START}-${SPARK_DRIVER_UI_PORT_END}"
 echo "  Thrift 端口:          ${THRIFT_PORT}"
 echo "  Thrift HTTP 端口:     ${THRIFT_HTTP_PORT}"
 echo "  REST 端口:            ${REST_PORT}"
@@ -381,7 +389,8 @@ export ENV_SUFFIX
 export ICEBERG_JAR_PATH="${ICEBERG_JAR_DEST}"
 export JUPYTER_PORT
 export SPARK_UI_PORT
-export SPARK_DRIVER_UI_PORT
+export SPARK_DRIVER_UI_PORT_START
+export SPARK_DRIVER_UI_PORT_END
 export THRIFT_PORT
 export THRIFT_HTTP_PORT
 export REST_PORT
@@ -549,17 +558,23 @@ echo ""
 log_info "访问地址:"
 echo "  Jupyter:              http://localhost:${JUPYTER_PORT}"
 echo "  Spark Master UI:      http://localhost:${SPARK_UI_PORT}"
-echo "  Spark Driver UI:      http://localhost:${SPARK_DRIVER_UI_PORT} (运行 spark-sql 后可访问)"
+echo "  Spark Driver UI:      http://localhost:${SPARK_DRIVER_UI_PORT_START}-${SPARK_DRIVER_UI_PORT_END}"
+echo "                        - 4040: Thrift Server (自动启动)"
+echo "                        - 4041: spark-sql (手动启动后可用)"
+echo "                        - 4042: 其他 Spark 应用"
 echo "  MinIO Console:        http://localhost:${MINIO_CONSOLE_PORT}"
 echo "  REST Catalog:         http://localhost:${REST_PORT}"
 echo ""
 
 log_info "常用命令:"
-echo "  # 进入 Spark SQL"
+echo "  # 进入 Spark SQL (Driver UI 将会在 4041 端口)"
 echo "  docker exec -it spark-iceberg-${ENV_SUFFIX} spark-sql"
 echo ""
-echo "  # 运行 spark-sql 后,可通过以下地址查看任务详情:"
-echo "  http://localhost:${SPARK_DRIVER_UI_PORT}"
+echo "  # 查看 Thrift Server UI (自动启动)"
+echo "  http://localhost:${SPARK_DRIVER_UI_PORT_START}"
+echo ""
+echo "  # 查看 spark-sql UI (运行 spark-sql 后)"
+echo "  http://localhost:$((SPARK_DRIVER_UI_PORT_START + 1))"
 echo ""
 echo "  # 查看容器日志"
 echo "  docker logs -f spark-iceberg-${ENV_SUFFIX}"
