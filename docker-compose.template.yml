@@ -27,6 +27,7 @@ services:
       # 端口映射根据环境后缀动态调整，避免冲突
       - ${JUPYTER_PORT}:8888
       - ${SPARK_UI_PORT}:8080
+      - ${SPARK_DRIVER_UI_PORT}:4040
       - ${THRIFT_PORT}:10000
       - ${THRIFT_HTTP_PORT}:10001
 

@@ -35,3 +35,8 @@ spark.eventLog.enabled                 true
 spark.eventLog.dir                     /home/iceberg/spark-events
 spark.history.fs.logDirectory          /home/iceberg/spark-events
 spark.sql.catalogImplementation        in-memory
+
+# Spark Driver UI Configuration
+# 使 Application ID 中的地址显示为 localhost，方便从宿主机访问
+spark.driver.host                      localhost
+spark.driver.bindAddress               0.0.0.0
