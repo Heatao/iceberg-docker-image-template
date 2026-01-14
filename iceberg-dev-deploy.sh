@@ -43,6 +43,9 @@ DEFAULT_MINIO_API_PORT=9000
 # 是否跳过编译（默认不跳过）
 SKIP_BUILD=false
 
+# JAR 包路径（当 skip-build 时可指定）
+JAR_PATH=""
+
 # 是否清理旧环境（默认清理）
 CLEAN_OLD_ENV=true
 
@@ -117,6 +120,9 @@ show_usage() {
     --minio-api-port PORT       MinIO API 端口（默认: 9000）
 
     --skip-build                跳过 Iceberg 编译步骤
+
+    --jar-path PATH             指定 JAR 包路径（与 --skip-build 配合使用）
+                                默认: 使用默认路径
 
     -c, --clean                 清理旧的测试环境（自动确认）
                                 默认: 启用
@@ -232,6 +238,10 @@ while [[ $# -gt 0 ]]; do
             SKIP_BUILD=true
             shift
             ;;
+        --jar-path)
+            JAR_PATH="$2"
+            shift 2
+            ;;
         -c|--clean)
             CLEAN_OLD_ENV=true
             shift
@@ -308,8 +318,24 @@ print_separator
 # 步骤 1: 编译 Iceberg (可选)
 ################################################################################
 
-JAR_NAME="iceberg-spark-runtime-3.5_2.12-1.11.0-SNAPSHOT.jar"
-ICEBERG_JAR_SOURCE="${ICEBERG_SOURCE_DIR}/spark/v3.5/spark-runtime/build/libs/${JAR_NAME}"
+# 默认 JAR 名字和路径
+DEFAULT_JAR_NAME="iceberg-spark-runtime-3.5_2.12-1.11.0-SNAPSHOT.jar"
+DEFAULT_ICEBERG_JAR_SOURCE="${ICEBERG_SOURCE_DIR}/spark/v3.5/spark-runtime/build/libs/${DEFAULT_JAR_NAME}"
+
+# 确定实际使用的 JAR 路径和名字
+if [ -n "${JAR_PATH}" ]; then
+    # 用户指定了 JAR 路径
+    if [ "${SKIP_BUILD}" = false ]; then
+        log_warning "指定了 --jar-path，但未设置 --skip-build。将自动启用 --skip-build"
+        SKIP_BUILD=true
+    fi
+    ICEBERG_JAR_SOURCE="${JAR_PATH}"
+    JAR_NAME=$(basename "${JAR_PATH}")
+else
+    # 使用默认 JAR 路径
+    JAR_NAME="${DEFAULT_JAR_NAME}"
+    ICEBERG_JAR_SOURCE="${DEFAULT_ICEBERG_JAR_SOURCE}"
+fi
 
 if [ "${SKIP_BUILD}" = false ]; then
     log_info "步骤 1/6: 编译 Iceberg Spark Runtime..."
@@ -342,9 +368,11 @@ else
     # 检查 JAR 文件是否存在
     if [ ! -f "${ICEBERG_JAR_SOURCE}" ]; then
         log_error "未找到 JAR 文件: ${ICEBERG_JAR_SOURCE}"
-        log_error "请先编译 Iceberg 或移除 --skip-build 选项"
+        log_error "请检查 --jar-path 参数是否正确，或移除 --skip-build 选项进行编译"
         exit 1
     fi
+
+    log_success "使用 JAR 文件: ${ICEBERG_JAR_SOURCE}"
 fi
 
 ################################################################################

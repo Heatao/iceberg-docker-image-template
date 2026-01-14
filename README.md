@@ -44,6 +44,9 @@ spark-sql> SELECT * FROM demo.test;
 # 跳过编译 (JAR 已存在)
 ./iceberg-dev-deploy.sh -e myenv --skip-build
 
+# 跳过编译并指定自定义 JAR 路径
+./iceberg-dev-deploy.sh -e myenv --skip-build --jar-path /path/to/iceberg-spark-runtime.jar
+
 # 自定义端口
 ./iceberg-dev-deploy.sh -e myenv -p 9000
 
@@ -59,6 +62,7 @@ spark-sql> SELECT * FROM demo.test;
 | `-s, --iceberg-source` | Iceberg 源码目录 | 见脚本配置 |
 | `-w, --workspace` | 工作目录 | 当前目录 |
 | `--skip-build` | 跳过编译 | false |
+| `--jar-path` | 指定 JAR 包路径（需配合 --skip-build 使用） | 使用默认路径 |
 | `--no-clean` | 不清理旧环境 | false (默认清理) |
 | `--interactive` | 清理前需要确认 | false (默认自动) |
 | `-p, --port-base` | 起始端口号 | 8888 |
@@ -231,6 +235,9 @@ cd /path/to/iceberg
 
 # 方案 2: 让脚本自动编译 (移除 --skip-build)
 ./iceberg-dev-deploy.sh -e myenv
+
+# 方案 3: 跳过编译并指定自定义 JAR 路径
+./iceberg-dev-deploy.sh -e myenv --skip-build --jar-path /absolute/path/to/your-jar.jar
 ```
 
 ### Q5: 如何并行测试多个版本?
